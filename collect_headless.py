@@ -254,6 +254,16 @@ def should_run_now():
     market_open = current.replace(hour=MARKET_OPEN_HOUR, minute=MARKET_OPEN_MINUTE, second=0, microsecond=0)
     market_close = current.replace(hour=MARKET_CLOSE_HOUR, minute=MARKET_CLOSE_MINUTE, second=0, microsecond=0)
 
+    # NOT_BEFORE_ET (e.g. "10:45", set in collect.yml): the Pixel Sports server collects at 10:00 AM ET and pushes
+    # the CSVs here, so Actions waits until this time and only collects if the server's pull isn't in yet (a backup).
+    not_before = os.environ.get("NOT_BEFORE_ET", "").strip()
+    if not_before:
+        hh, mm = (int(x) for x in not_before.split(":"))
+        start = current.replace(hour=hh, minute=mm, second=0, microsecond=0)
+        if market_open <= current < start:
+            print(f"{current}: the server collects first -- Actions waits until {not_before} ET.")
+            return False
+
     if market_open <= current <= market_close:
         return True
 
