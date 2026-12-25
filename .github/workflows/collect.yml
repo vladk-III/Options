@@ -44,6 +44,8 @@ jobs:
         run: python collect_headless.py
         env:
           FORCE_RUN: ${{ github.event_name == 'workflow_dispatch' && 'true' || 'false' }}
+          # The Pixel Sports server collects at 10:00 AM ET and pushes here; Actions is the backup from 10:45
+          NOT_BEFORE_ET: "10:45"
 
       - name: Show actual file status (debug)
         run: |
