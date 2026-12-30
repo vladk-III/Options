@@ -100,7 +100,10 @@ STRIKE_CSV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "stri
 DAILY_COLUMNS = ["ticker", "snapshot_date", "price"]
 DAILY_CSV_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "daily_data.csv")
 
-MARKET_OPEN_HOUR, MARKET_OPEN_MINUTE = 9, 30
+# Earliest a scheduled run may collect. The models assume a ~10:00am pull; an
+# external timer triggers one at 10:00 exactly (workflow_dispatch), and the
+# schedule only backs it up, so it must not get in first with a 9:30 price.
+COLLECT_FROM_HOUR, COLLECT_FROM_MINUTE = 10, 5
 MARKET_CLOSE_HOUR, MARKET_CLOSE_MINUTE = 16, 0
 
 
@@ -233,11 +236,15 @@ def should_run_now():
     GitHub's scheduled-run delay can run well over an hour, which a tight
     window can't absorb. Instead: this fires many times a day (see
     collect.yml's every-30-min cron), and the FIRST invocation that lands
-    during market hours on a given day does the actual collection --
+    between 10:05am and the close on a given day does the actual collection --
     every later invocation that same day sees today's data already
     exists and just exits immediately (cheap, no API calls). If nothing
     has collected by market close, the run fails on purpose so GitHub's
     failure-notification email becomes your alert."""
+    if is_market_holiday(today_et()):
+        print(f"{today_et()}: market holiday -- skipping.")
+        return False
+
     if os.environ.get("FORCE_RUN") == "true":
         print("Manually triggered -- running regardless of time.")
         return True
@@ -251,10 +258,10 @@ def should_run_now():
         print(f"{current}: already collected today -- skipping.")
         return False
 
-    market_open = current.replace(hour=MARKET_OPEN_HOUR, minute=MARKET_OPEN_MINUTE, second=0, microsecond=0)
+    collect_from = current.replace(hour=COLLECT_FROM_HOUR, minute=COLLECT_FROM_MINUTE, second=0, microsecond=0)
     market_close = current.replace(hour=MARKET_CLOSE_HOUR, minute=MARKET_CLOSE_MINUTE, second=0, microsecond=0)
 
-    if market_open <= current <= market_close:
+    if collect_from <= current <= market_close:
         return True
 
     if current > market_close:
@@ -263,7 +270,7 @@ def should_run_now():
               f"trigger 'Run workflow' manually to collect today's data.")
         sys.exit(1)
 
-    print(f"{current}: before market open -- skipping.")
+    print(f"{current}: before the collection window -- skipping.")
     return False
 
 
