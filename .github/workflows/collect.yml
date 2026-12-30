@@ -17,11 +17,14 @@ on:
     # a run "scheduled" for 9am may not actually fire until the afternoon
     # or evening. To compensate, we also fire every 30 min from 6am-9am
     # ET (10-13 UTC), WELL before market open. should_run_now() won't
-    # collect before 9:30am ET regardless, but having the job already
-    # queued and waiting means it starts the instant the market-hours
-    # gate opens rather than waiting for GitHub's delayed dispatch.
+    # collect before 10:05am ET regardless; a delayed run that lands after
+    # that still collects.
     - cron: '*/30 10-12 * * 1-5'
   workflow_dispatch: {}   # lets you trigger it manually from the Actions tab
+
+# One run at a time, so two runs can't push over each other.
+concurrency:
+  group: collect
 
 permissions:
   contents: write   # needed to commit the updated CSV back to the repo
